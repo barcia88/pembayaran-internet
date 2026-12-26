@@ -282,13 +282,21 @@
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div class="form-group">
-        <label>Metode / Keterangan</label>
-        <input type="text" id="payMethod" placeholder="Tunai / Transfer">
+        <label>Metode Pembayaran</label>
+        <select id="payMethod" onchange="togglePayDetail()">
+          <option value="Tunai">Tunai</option>
+          <option value="Transfer Bank">Transfer Bank</option>
+          <option value="E-Wallet">E-Wallet</option>
+        </select>
       </div>
       <div class="form-group">
         <label>Tanggal Bayar</label>
         <input type="text" id="payDate">
       </div>
+    </div>
+    <div class="form-group" id="payDetailGroup" style="display:none;">
+      <label>Bank / E-Wallet & Nama Pengirim (opsional)</label>
+      <input type="text" id="payDetail" placeholder="Contoh: BCA - Budi / DANA - Budi">
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
       <button class="btn-outline" onclick="closePayModal()">Batal</button>
@@ -344,7 +352,10 @@
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div class="form-group">
-        <label>Paket</label>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <label style="margin-bottom:4px;">Paket</label>
+          <button type="button" class="btn-outline btn-sm" onclick="addPackage()">+ Paket Baru</button>
+        </div>
         <select id="custPkg">
           <option value="10 MBPS">10 MBPS</option>
           <option value="15 MBPS">15 MBPS</option>
@@ -476,6 +487,47 @@ customers = customers.map(c => ({
 
 let deductions = JSON.parse(localStorage.getItem("isp_deductions_v1")) || structuredClone(DEFAULT_DEDUCTIONS);
 let activeReceiptCustomer = null;
+let customPackages = JSON.parse(localStorage.getItem("isp_custom_packages_v1") || "[]");
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"}[ch]));
+}
+
+function refreshPackageOptions(selected = "") {
+  const sel = document.getElementById("custPkg");
+  if (!sel) return;
+  const defaults = ["10 MBPS", "15 MBPS", "20 MBPS", "25 MBPS", "30 MBPS", "-"];
+  const packages = [...new Set([...defaults, ...customPackages])];
+  sel.innerHTML = packages.map(pkg => `<option value="${escapeHtml(pkg)}">${escapeHtml(pkg)}</option>`).join("");
+  if (selected && !packages.includes(selected)) {
+    customPackages.push(selected);
+    localStorage.setItem("isp_custom_packages_v1", JSON.stringify(customPackages));
+    refreshPackageOptions(selected);
+    return;
+  }
+  sel.value = selected || "30 MBPS";
+}
+
+function addPackage() {
+  const name = prompt("Masukkan nama paket baru (contoh: 50 MBPS):");
+  if (name === null) return;
+  const pkg = name.trim();
+  if (!pkg) return alert("Nama paket tidak boleh kosong.");
+  if (["10 MBPS", "15 MBPS", "20 MBPS", "25 MBPS", "30 MBPS", "-", ...customPackages].includes(pkg)) {
+    refreshPackageOptions(pkg);
+    return alert("Paket tersebut sudah tersedia.");
+  }
+  customPackages.push(pkg);
+  localStorage.setItem("isp_custom_packages_v1", JSON.stringify(customPackages));
+  refreshPackageOptions(pkg);
+  showToast("Paket baru berhasil ditambahkan.");
+}
+
+function togglePayDetail() {
+  const method = document.getElementById("payMethod").value;
+  const group = document.getElementById("payDetailGroup");
+  group.style.display = method === "Tunai" ? "none" : "block";
+}
 
 function saveState() {
   localStorage.setItem("isp_customers_v1", JSON.stringify(customers));
@@ -535,6 +587,8 @@ function populateFilterMonths() {
 function openPayModal(preselectId = null) {
   document.getElementById("paySearch").value = "";
   document.getElementById("payMethod").value = "Tunai";
+  document.getElementById("payDetail").value = "";
+  togglePayDetail();
   document.getElementById("payDate").value = todayLabel();
   document.getElementById("payMonth").value = DEFAULT_MONTH;
   populatePaySelect(preselectId);
@@ -586,20 +640,38 @@ function submitPayment() {
   const amount = Number(document.getElementById("payAmount").value || 0);
   if (amount <= 0) return alert("Masukkan nominal pembayaran yang valid.");
   const monthVal = document.getElementById("payMonth").value || DEFAULT_MONTH;
-  const method = document.getElementById("payMethod").value.trim();
+  const method = document.getElementById("payMethod").value;
+  const detail = document.getElementById("payDetail").value.trim();
   const dateStr = document.getElementById("payDate").value.trim() || todayLabel();
 
   c.status = "Lunas";
   c.paid = amount;
   c.payMonth = monthVal;
   if (c.fixed === 0) c.fixed = amount;
-  c.note = `Lunas ${dateStr}${method ? " (" + method + ")" : ""}`;
+  c.note = `Lunas ${dateStr} (${method}${detail ? " - " + detail : ""})`;
 
   saveState();
   closePayModal();
   render();
-  showToast(`Pembayaran ${c.name} (${formatRp(amount)}) berhasil dicatat!`);
   openReceiptModal(c.id);
+
+  const waMessage = [
+    "*KONFIRMASI PEMBAYARAN INTERNET - POJOK HOTSPOT*",
+    "Halo Admin, saya ingin mengirim konfirmasi pembayaran.",
+    "",
+    `Pelanggan: ${c.name}`,
+    `Wilayah: ${c.area || "-"}`,
+    `Paket: ${c.pkg || "-"}`,
+    `Bulan tagihan: ${monthVal}`,
+    `Nominal: ${formatRp(amount)}`,
+    `Metode: ${method}${detail ? " - " + detail : ""}`,
+    `Tanggal: ${dateStr}`,
+    "",
+    "Mohon dicek dan dikonfirmasi. Terima kasih."
+  ].join("\n");
+  const waUrl = "https://wa.me/6285724262313?text=" + encodeURIComponent(waMessage);
+  showToast("Pembayaran tersimpan. Mengarahkan ke WhatsApp admin...");
+  setTimeout(() => { window.location.href = waUrl; }, 700);
 }
 
 /* Struk Pembayaran */
@@ -843,7 +915,7 @@ function openAddModal() {
   document.getElementById("modalTitle").textContent = "Tambah Pelanggan Baru";
   document.getElementById("editId").value = "";
   document.getElementById("custName").value = "";
-  document.getElementById("custPkg").value = "30 MBPS";
+  refreshPackageOptions("30 MBPS");
   document.getElementById("custSource").value = "Lembar 1";
   document.getElementById("custArea").value = "Cikarang";
   document.getElementById("custFixed").value = "165000";
@@ -860,7 +932,7 @@ function openEditModal(id) {
   document.getElementById("modalTitle").textContent = "Edit Data Pelanggan";
   document.getElementById("editId").value = c.id;
   document.getElementById("custName").value = c.name;
-  document.getElementById("custPkg").value = c.pkg;
+  refreshPackageOptions(c.pkg);
   document.getElementById("custSource").value = c.source;
   document.getElementById("custArea").value = c.area;
   document.getElementById("custFixed").value = c.fixed;
@@ -982,6 +1054,7 @@ function exportCSV() {
   URL.revokeObjectURL(url);
 }
 
+refreshPackageOptions();
 initMonthSelects();
 render();
 </script>
