@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aplikasi Pencatatan Pembayaran Internet</title>
+<style>
+  :root {
+    --primary: #1d4ed8;
+    --primary-hover: #1e40af;
+    --success: #15803d;
+    --success-bg: #dcfce7;
+    --danger: #b91c1c;
+    --danger-bg: #fee2e2;
+    --warning: #a16207;
+    --warning-bg: #fef9c3;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px 0; color: var(--text); }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+  
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .stat-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .text-green { color: var(--success); }
+  .text-red { color: var(--danger); }
+  .text-blue { color: var(--primary); }
+
+  .pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .pkg-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.85rem; }
+  .pkg-title { font-weight: 700; color: var(--primary); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+  input, select, textarea { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+  button { padding: 8px 12px; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { opacity: 0.9; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { opacity: 0.9; }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: #f1f5f9; }
+  .btn-sm { padding: 4px 8px; font-size: 0.8rem; }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #f1f5f9; font-weight: 600; color: #334155; white-space: nowrap; }
+  tr:hover { background: #f8fafc; }
+
+  .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; display: inline-block; }
+  .badge-lunas { background: var(--success-bg); color: var(--success); }
+  .badge-belum { background: var(--danger-bg); color: var(--danger); }
+  .badge-istirahat { background: var(--warning-bg); color: var(--warning); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+
+  .deduction-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+  .wa-box { width: 100%; height: 240px; font-family: monospace; font-size: 0.85rem; resize: vertical; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal { background: #fff; border-radius: 10px; max-width: 480px; width: 100%; padding: 20px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+  .form-group input, .form-group select { width: 100%; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 0.88rem; display: none; z-index: 100; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div>
+      <h1>Rekap Pembayaran Pelanggan Internet</h1>
+      <div class="subtitle">Data tersimpan otomatis di browser Anda (Offline Ready)</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn-primary" onclick="openAddModal()">+ Tambah Pelanggan</button>
+      <button class="btn-success" onclick="exportCSV()">Ekspor CSV / Excel</button>
+      <button class="btn-danger" onclick="resetPeriod()">Reset Bulan Baru</button>
+      <button class="btn-outline" onclick="restoreDefault()" title="Kembalikan ke 32 data awal">Reset Data Awal</button>
+    </div>
+  </div>
+
+  <!-- Ringkasan Keuangan -->
+  <div class="summary-grid">
+    <div class="card">
+      <div class="stat-label">Pemasukan Kotor</div>
+      <div class="stat-value text-blue" id="statKotor">Rp0</div>
+      <div class="stat-sub" id="statLunasCount">0 Pelanggan Lunas</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Total Potongan</div>
+      <div class="stat-value text-red" id="statPotongan">Rp0</div>
+      <div class="stat-sub" id="statPotonganCount">0 item potongan</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Pemasukan Bersih</div>
+      <div class="stat-value text-green" id="statBersih">Rp0</div>
+      <div class="stat-sub">Setoran akhir</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Belum Bayar / Istirahat</div>
+      <div class="stat-value" id="statBelumCount">0</div>
+      <div class="stat-sub" id="statPotensi">Potensi tagihan: Rp0</div>
+    </div>
+  </div>
+
+  <!-- Ringkasan Per Paket -->
+  <div class="pkg-grid" id="pkgGrid"></div>
+
+  <!-- Filter & Pencarian -->
+  <div class="card" style="margin-bottom:16px;">
+    <div class="toolbar" style="margin-bottom:0;">
+      <input type="text" id="searchName" placeholder="Cari nama pelanggan..." oninput="render()" style="flex:1; min-width:180px;">
+      <select id="filterArea" onchange="render()">
+        <option value="ALL">Semua Wilayah</option>
+      </select>
+      <select id="filterStatus" onchange="render()">
+        <option value="ALL">Semua Status</option>
+        <option value="Lunas">Lunas</option>
+        <option value="Belum Bayar">Belum Bayar</option>
+        <option value="Istirahat">Istirahat</option>
+      </select>
+      <select id="filterSource" onchange="render()">
+        <option value="ALL">Semua Sumber</option>
+        <option value="Lembar 1">Lembar 1</option>
+        <option value="Lembar 2">Lembar 2</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Tabel Pelanggan -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Nama Pelanggan</th>
+          <th>Paket</th>
+          <th>Alamat</th>
+          <th>Tagihan Tetap</th>
+          <th>Nominal Bayar</th>
+          <th>Status</th>
+          <th>Tgl Bayar / Ket.</th>
+          <th>Sumber</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Potongan & Laporan WhatsApp -->
+  <div class="two-col">
+    <div class="card">
+      <h3 style="margin-top:0; font-size:1.05rem;">Rincian Potongan Pengeluaran</h3>
+      <div id="deductionList"></div>
+      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+        <input type="text" id="newDedName" placeholder="Keterangan potongan..." style="flex:2; min-width:140px;">
+        <input type="number" id="newDedAmount" placeholder="Nominal (Rp)" style="flex:1; min-width:110px;">
+        <button class="btn-primary" onclick="addDeduction()">Tambah</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <h3 style="margin:0; font-size:1.05rem;">Laporan Setoran WhatsApp</h3>
+        <button class="btn-success btn-sm" onclick="copyWA()">Salin Teks WA</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <input type="text" id="waHeader" placeholder="Judul Laporan" value="*LAPORAN SETORAN INTERNET*" oninput="updateWA()">
+        <input type="text" id="waPeriod" placeholder="Periode / Bulan" value="Periode Bulan Ini" oninput="updateWA()">
+      </div>
+      <div style="display:flex; gap:12px; font-size:0.82rem; margin-bottom:8px; flex-wrap:wrap;">
+        <label><input type="checkbox" id="waShowLunas" checked onchange="updateWA()"> Rincian Lunas</label>
+        <label><input type="checkbox" id="waShowBelum" checked onchange="updateWA()"> Rincian Belum Bayar</label>
+        <label><input type="checkbox" id="waShowPkg" onchange="updateWA()"> Ringkasan Paket</label>
+      </div>
+      <textarea id="waPreview" class="wa-box" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Tambah / Edit Pelanggan -->
+<div class="modal-backdrop" id="customerModal">
+  <div class="modal">
+    <h3 id="modalTitle" style="margin-top:0;">Tambah Pelanggan</h3>
+    <input type="hidden" id="editId">
+    <div class="form-group">
+      <label>Nama Pelanggan</label>
+      <input type="text" id="custName" required>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div class="form-group">
+        <label>Paket</label>
+        <select id="custPkg">
+          <option value="10 MBPS">10 MBPS</option>
+          <option value="15 MBPS">15 MBPS</option>
+          <option value="20 MBPS">20 MBPS</option>
+          <option value="25 MBPS">25 MBPS</option>
+          <option value="30 MBPS" selected>30 MBPS</option>
+          <option value="-">-</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sumber Lembar</label>
+        <select id="custSource">
+          <option value="Lembar 1">Lembar 1</option>
+          <option value="Lembar 2">Lembar 2</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Alamat / Wilayah</label>
+      <input type="text" id="custArea" placeholder="Contoh: Cikarang, Sindang Laya, Pasangrahan">
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div class="form-group">
+        <label>Tagihan Tetap (Rp)</label>
+        <input type="number" id="custFixed" value="165000">
+      </div>
+      <div class="form-group">
+        <label>Nominal Bayar Saat Ini (Rp)</label>
+        <input type="number" id="custPaid" value="0">
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div class="form-group">
+        <label>Status</label>
+        <select id="custStatus" onchange="onModalStatusChange()">
+          <option value="Belum Bayar">Belum Bayar</option>
+          <option value="Lunas">Lunas</option>
+          <option value="Istirahat">Istirahat</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tanggal Bayar / Keterangan</label>
+        <input type="text" id="custNote" placeholder="Tanggal 15">
+      </div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="btn-outline" onclick="closeModal()">Batal</button>
+      <button class="btn-primary" onclick="saveCustomer()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_CUSTOMERS = [
+  { id: 1, name: "Aan", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 165000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 2, name: "Adun", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 0, status: "Istirahat", note: "Tanggal 15 (Tanda bintang)", source: "Lembar 1" },
+  { id: 3, name: "Didin Sayah", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 10", source: "Lembar 1" },
+  { id: 4, name: "Eka", pkg: "15 MBPS", area: "Cikarang", fixed: 126000, paid: 126000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 5, name: "Ibu Elis", pkg: "30 MBPS", area: "Cikarang", fixed: 140000, paid: 140000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 6, name: "Ibu Tuti", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 7, name: "Iwan", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 8, name: "Lisna", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 9, name: "Nurdin", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 10, name: "Putri/Jajang", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 11, name: "Rizal Jayadi", pkg: "30 MBPS", area: "Pasangrahan", fixed: 166500, paid: 166500, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 12, name: "Umar", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 13, name: "Siti Bariah", pkg: "30 MBPS", area: "Sindang Laya", fixed: 83000, paid: 83000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 14, name: "Ardi", pkg: "30 MBPS", area: "Cikarang", fixed: 166000, paid: 166000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 15, name: "Enung", pkg: "25 MBPS", area: "Sindangsari", fixed: 0, paid: 0, status: "Belum Bayar", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 16, name: "IV", pkg: "10 MBPS", area: "Sindang Laya", fixed: 110000, paid: 110000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 17, name: "Aulia Febriani", pkg: "30 MBPS", area: "Sindang Laya", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 18, name: "Inayah", pkg: "15 MBPS", area: "Cikarang", fixed: 110000, paid: 110000, status: "Lunas", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 19, name: "Elis Latifah", pkg: "30 MBPS", area: "Sindanglaya", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 15", source: "Lembar 1" },
+  { id: 20, name: "Rifandi", pkg: "20 MBPS", area: "Cikarang", fixed: 140000, paid: 140000, status: "Lunas", note: "Tanggal 19", source: "Lembar 1" },
+  { id: 21, name: "Agus Dede", pkg: "10 MBPS", area: "Cikarang", fixed: 110000, paid: 110000, status: "Lunas", note: "Tgl 10", source: "Lembar 1" },
+  { id: 22, name: "Endang", pkg: "15 MBPS", area: "Sindang Laya", fixed: 126000, paid: 0, status: "Belum Bayar", note: "Tanggal 03", source: "Lembar 2" },
+  { id: 23, name: "Rahmat (Sindang Laya)", pkg: "10 MBPS", area: "Sindang Laya", fixed: 110000, paid: 0, status: "Belum Bayar", note: "Tanggal 04", source: "Lembar 2" },
+  { id: 24, name: "Sutisna", pkg: "15 MBPS", area: "Cikarang", fixed: 126000, paid: 0, status: "Belum Bayar", note: "Tanggal 02", source: "Lembar 2" },
+  { id: 25, name: "Izal", pkg: "15 MBPS", area: "Cikarang", fixed: 126000, paid: 0, status: "Belum Bayar", note: "Tanggal 05", source: "Lembar 2" },
+  { id: 26, name: "Nurul Iman", pkg: "30 MBPS", area: "Cikarang", fixed: 165000, paid: 0, status: "Belum Bayar", note: "Tanggal 02", source: "Lembar 2" },
+  { id: 27, name: "Lina Fujiani", pkg: "15 MBPS", area: "Pasangrahan", fixed: 126000, paid: 0, status: "Belum Bayar", note: "-", source: "Lembar 2" },
+  { id: 28, name: "Yadi", pkg: "-", area: "-", fixed: 0, paid: 0, status: "Belum Bayar", note: "-", source: "Lembar 2" },
+  { id: 29, name: "Fati / Juman", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tgl 26", source: "Lembar 2" },
+  { id: 30, name: "Dani", pkg: "30 MBPS", area: "Cikarang", fixed: 166500, paid: 166500, status: "Lunas", note: "Tgl 25", source: "Lembar 2" },
+  { id: 31, name: "Rahmat (Cikarang)", pkg: "10 MBPS", area: "Cikarang", fixed: 110000, paid: 110000, status: "Lunas", note: "Tgl 20", source: "Lembar 2" },
+  { id: 32, name: "Kundang", pkg: "15 MBPS", area: "Cikarang", fixed: 126000, paid: 126000, status: "Lunas", note: "Tgl 25", source: "Lembar 2" }
+];
+
+const DEFAULT_DEDUCTIONS = [
+  { id: 1, name: "Potongan 1 (Lembar 1)", amount: 200000 },
+  { id: 2, name: "Potongan 2 - Print (Lembar 1)", amount: 10000 }
+];
+
+let customers = JSON.parse(localStorage.getItem("isp_customers_v1")) || structuredClone(DEFAULT_CUSTOMERS);
+let deductions = JSON.parse(localStorage.getItem("isp_deductions_v1")) || structuredClone(DEFAULT_DEDUCTIONS);
+
+function saveState() {
+  localStorage.setItem("isp_customers_v1", JSON.stringify(customers));
+  localStorage.setItem("isp_deductions_v1", JSON.stringify(deductions));
+}
+
+function formatRp(num) {
+  return "Rp" + Number(num || 0).toLocaleString("id-ID");
+}
+
+function todayLabel() {
+  const d = new Date();
+  return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => { t.style.display = "none"; }, 2500);
+}
+
+function populateAreas() {
+  const sel = document.getElementById("filterArea");
+  const current = sel.value;
+  const areas = [...new Set(customers.map(c => c.area).filter(a => a && a !== "-"))].sort();
+  sel.innerHTML = '<option value="ALL">Semua Wilayah</option>' + areas.map(a => `<option value="${a}">${a}</option>`).join("");
+  if (areas.includes(current)) sel.value = current;
+}
+
+function toggleLunas(id) {
+  const c = customers.find(x => x.id === id);
+  if (!c) return;
+  if (c.status === "Lunas") {
+    c.status = "Belum Bayar";
+    c.paid = 0;
+  } else {
+    c.status = "Lunas";
+    c.paid = c.fixed > 0 ? c.fixed : Number(prompt("Masukkan nominal pembayaran (Rp):", "165000") || 0);
+    if (c.fixed === 0 && c.paid > 0) c.fixed = c.paid;
+    c.note = "Lunas " + todayLabel();
+  }
+  saveState();
+  render();
+}
+
+function render() {
+  populateAreas();
+  const q = document.getElementById("searchName").value.toLowerCase();
+  const fArea = document.getElementById("filterArea").value;
+  const fStatus = document.getElementById("filterStatus").value;
+  const fSource = document.getElementById("filterSource").value;
+
+  const filtered = customers.filter(c => {
+    const matchQ = c.name.toLowerCase().includes(q) || (c.area || "").toLowerCase().includes(q);
+    const matchArea = fArea === "ALL" || c.area === fArea;
+    const matchStatus = fStatus === "ALL" || c.status === fStatus;
+    const matchSource = fSource === "ALL" || c.source === fSource;
+    return matchQ && matchArea && matchStatus && matchSource;
+  });
+
+  // Hitung keseluruhan (berdasarkan filter sumber jika dipilih, atau semua)
+  const scopeList = fSource === "ALL" ? customers : customers.filter(c => c.source === fSource);
+  const lunasList = scopeList.filter(c => c.status === "Lunas");
+  const belumList = scopeList.filter(c => c.status !== "Lunas");
+  const kotor = lunasList.reduce((acc, c) => acc + Number(c.paid || 0), 0);
+  const totalPot = deductions.reduce((acc, d) => acc + Number(d.amount || 0), 0);
+  const bersih = kotor - totalPot;
+  const potensi = scopeList.filter(c => c.status === "Belum Bayar").reduce((acc, c) => acc + Number(c.fixed || 0), 0);
+
+  document.getElementById("statKotor").textContent = formatRp(kotor);
+  document.getElementById("statLunasCount").textContent = `${lunasList.length} dari ${scopeList.length} pelanggan lunas`;
+  document.getElementById("statPotongan").textContent = formatRp(totalPot);
+  document.getElementById("statPotonganCount").textContent = `${deductions.length} item potongan`;
+  document.getElementById("statBersih").textContent = formatRp(bersih);
+  document.getElementById("statBelumCount").textContent = `${belumList.length} Pelanggan`;
+  document.getElementById("statPotensi").textContent = `Potensi tagihan: ${formatRp(potensi)}`;
+
+  // Ringkasan Per Paket
+  const pkgs = ["10 MBPS", "15 MBPS", "20 MBPS", "25 MBPS", "30 MBPS"];
+  document.getElementById("pkgGrid").innerHTML = pkgs.map(p => {
+    const allP = scopeList.filter(c => c.pkg === p);
+    const paidP = allP.filter(c => c.status === "Lunas");
+    const sumP = paidP.reduce((a, b) => a + Number(b.paid || 0), 0);
+    return `<div class="pkg-item">
+      <div class="pkg-title">${p}</div>
+      <div style="font-weight:700; margin:2px 0;">${formatRp(sumP)}</div>
+      <div style="color:var(--muted); font-size:0.78rem;">${paidP.length}/${allP.length} Lunas</div>
+    </div>`;
+  }).join("");
+
+  // Render Tabel
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = filtered.map((c, idx) => {
+    const badgeClass = c.status === "Lunas" ? "badge-lunas" : (c.status === "Istirahat" ? "badge-istirahat" : "badge-belum");
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.pkg}</td>
+      <td>${c.area}</td>
+      <td>${formatRp(c.fixed)}</td>
+      <td><strong>${formatRp(c.paid)}</strong></td>
+      <td><span class="badge ${badgeClass}">${c.status}</span></td>
+      <td>${c.note || "-"}</td>
+      <td>${c.source}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn-sm ${c.status === 'Lunas' ? 'btn-outline' : 'btn-success'}" onclick="toggleLunas(${c.id})">
+          ${c.status === "Lunas" ? "Batal Lunas" : "Tandai Lunas"}
+        </button>
+        <button class="btn-sm btn-outline" onclick="openEditModal(${c.id})">Edit</button>
+        <button class="btn-sm btn-danger" onclick="deleteCustomer(${c.id})">Hapus</button>
+      </td>
+    </tr>`;
+  }).join("");
+
+  // Render Potongan
+  document.getElementById("deductionList").innerHTML = deductions.map(d => `
+    <div class="deduction-row">
+      <span>${d.name}</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <strong class="text-red">-${formatRp(d.amount)}</strong>
+        <button class="btn-sm btn-outline" onclick="removeDeduction(${d.id})">×</button>
+      </div>
+    </div>
+  `).join("");
+
+  updateWA();
+}
+
+function addDeduction() {
+  const name = document.getElementById("newDedName").value.trim();
+  const amount = Number(document.getElementById("newDedAmount").value);
+  if (!name || amount <= 0) return alert("Isi keterangan dan nominal potongan dengan benar.");
+  deductions.push({ id: Date.now(), name, amount });
+  document.getElementById("newDedName").value = "";
+  document.getElementById("newDedAmount").value = "";
+  saveState();
+  render();
+}
+
+function removeDeduction(id) {
+  deductions = deductions.filter(d => d.id !== id);
+  saveState();
+  render();
+}
+
+function updateWA() {
+  const fSource = document.getElementById("filterSource").value;
+  const scopeList = fSource === "ALL" ? customers : customers.filter(c => c.source === fSource);
+  const lunas = scopeList.filter(c => c.status === "Lunas");
+  const belum = scopeList.filter(c => c.status !== "Lunas");
+  const kotor = lunas.reduce((a, b) => a + Number(b.paid || 0), 0);
+  const totalPot = deductions.reduce((a, b) => a + Number(b.amount || 0), 0);
+  const bersih = kotor - totalPot;
+
+  const header = document.getElementById("waHeader").value;
+  const period = document.getElementById("waPeriod").value;
+  const showLunas = document.getElementById("waShowLunas").checked;
+  const showBelum = document.getElementById("waShowBelum").checked;
+  const showPkg = document.getElementById("waShowPkg").checked;
+
+  let lines = [];
+  if (header) lines.push(header);
+  if (period) lines.push(`Periode: ${period}${fSource !== "ALL" ? " (" + fSource + ")" : ""}`);
+  lines.push(`Tanggal Cetak: ${todayLabel()}`);
+  lines.push("--------------------------------");
+
+  if (showLunas) {
+    lines.push(`*SUDAH LUNAS (${lunas.length} Pelanggan):*`);
+    lunas.forEach((c, i) => {
+      lines.push(`${i + 1}. ${c.name} (${c.pkg}) - ${formatRp(c.paid)}`);
+    });
+    lines.push("");
+  }
+
+  if (showBelum) {
+    lines.push(`*BELUM BAYAR / ISTIRAHAT (${belum.length} Pelanggan):*`);
+    belum.forEach((c, i) => {
+      lines.push(`${i + 1}. ${c.name} (${c.pkg}) - [${c.status}]`);
+    });
+    lines.push("");
+  }
+
+  if (showPkg) {
+    lines.push("*RINGKASAN PER PAKET:*");
+    ["10 MBPS", "15 MBPS", "20 MBPS", "25 MBPS", "30 MBPS"].forEach(p => {
+      const paidP = lunas.filter(c => c.pkg === p);
+      const sumP = paidP.reduce((a, b) => a + Number(b.paid || 0), 0);
+      lines.push(`- ${p}: ${paidP.length} lunas (${formatRp(sumP)})`);
+    });
+    lines.push("");
+  }
+
+  lines.push("--------------------------------");
+  lines.push(`*Total Pemasukan Kotor:* ${formatRp(kotor)}`);
+  if (deductions.length > 0) {
+    lines.push("*Potongan:*");
+    deductions.forEach(d => {
+      lines.push(`- ${d.name}: -${formatRp(d.amount)}`);
+    });
+  }
+  lines.push(`*TOTAL SETORAN BERSIH: ${formatRp(bersih)}*`);
+
+  document.getElementById("waPreview").value = lines.join("\n");
+}
+
+function copyWA() {
+  const txt = document.getElementById("waPreview").value;
+  navigator.clipboard.writeText(txt).then(() => showToast("Laporan WhatsApp berhasil disalin!"));
+}
+
+function openAddModal() {
+  document.getElementById("modalTitle").textContent = "Tambah Pelanggan Baru";
+  document.getElementById("editId").value = "";
+  document.getElementById("custName").value = "";
+  document.getElementById("custPkg").value = "30 MBPS";
+  document.getElementById("custSource").value = "Lembar 1";
+  document.getElementById("custArea").value = "Cikarang";
+  document.getElementById("custFixed").value = "165000";
+  document.getElementById("custPaid").value = "0";
+  document.getElementById("custStatus").value = "Belum Bayar";
+  document.getElementById("custNote").value = "";
+  document.getElementById("customerModal").style.display = "flex";
+}
+
+function openEditModal(id) {
+  const c = customers.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById("modalTitle").textContent = "Edit Data Pelanggan";
+  document.getElementById("editId").value = c.id;
+  document.getElementById("custName").value = c.name;
+  document.getElementById("custPkg").value = c.pkg;
+  document.getElementById("custSource").value = c.source;
+  document.getElementById("custArea").value = c.area;
+  document.getElementById("custFixed").value = c.fixed;
+  document.getElementById("custPaid").value = c.paid;
+  document.getElementById("custStatus").value = c.status;
+  document.getElementById("custNote").value = c.note;
+  document.getElementById("customerModal").style.display = "flex";
+}
+
+function onModalStatusChange() {
+  const st = document.getElementById("custStatus").value;
+  const fixed = Number(document.getElementById("custFixed").value || 0);
+  if (st === "Lunas") {
+    document.getElementById("custPaid").value = fixed;
+    if (!document.getElementById("custNote").value) {
+      document.getElementById("custNote").value = "Lunas " + todayLabel();
+    }
+  } else {
+    document.getElementById("custPaid").value = 0;
+  }
+}
+
+function closeModal() {
+  document.getElementById("customerModal").style.display = "none";
+}
+
+function saveCustomer() {
+  const idVal = document.getElementById("editId").value;
+  const name = document.getElementById("custName").value.trim();
+  if (!name) return alert("Nama pelanggan wajib diisi.");
+  const data = {
+    name,
+    pkg: document.getElementById("custPkg").value,
+    source: document.getElementById("custSource").value,
+    area: document.getElementById("custArea").value.trim() || "-",
+    fixed: Number(document.getElementById("custFixed").value || 0),
+    paid: Number(document.getElementById("custPaid").value || 0),
+    status: document.getElementById("custStatus").value,
+    note: document.getElementById("custNote").value.trim() || "-"
+  };
+  if (idVal) {
+    const idx = customers.findIndex(x => x.id === Number(idVal));
+    if (idx !== -1) customers[idx] = { ...customers[idx], ...data };
+  } else {
+    customers.push({ id: Date.now(), ...data });
+  }
+  saveState();
+  closeModal();
+  render();
+  showToast("Data pelanggan disimpan.");
+}
+
+function deleteCustomer(id) {
+  if (!confirm("Hapus pelanggan ini dari daftar?")) return;
+  customers = customers.filter(c => c.id !== id);
+  saveState();
+  render();
+}
+
+function resetPeriod() {
+  if (!confirm("Reset periode bulan baru? Semua status 'Lunas' akan diubah menjadi 'Belum Bayar' dan nominal bayar direset ke 0 (tagihan tetap & status Istirahat tetap aman).")) return;
+  customers.forEach(c => {
+    if (c.status === "Lunas") {
+      c.status = "Belum Bayar";
+      c.paid = 0;
+    }
+  });
+  saveState();
+  render();
+  showToast("Periode bulan baru telah direset.");
+}
+
+function restoreDefault() {
+  if (!confirm("Kembalikan seluruh data ke 32 pelanggan awal sesuai file CSV?")) return;
+  customers = structuredClone(DEFAULT_CUSTOMERS);
+  deductions = structuredClone(DEFAULT_DEDUCTIONS);
+  saveState();
+  render();
+  showToast("Data awal berhasil dipulihkan.");
+}
+
+function exportCSV() {
+  const headers = ["No", "Nama Pelanggan", "Paket", "Alamat", "Tagihan Tetap (Rp)", "Nominal Bayar (Rp)", "Status", "Invoice / Keterangan", "Sumber"];
+  const rows = customers.map((c, i) => [
+    i + 1,
+    `"${c.name.replace(/"/g, '""')}"`,
+    `"${c.pkg}"`,
+    `"${c.area}"`,
+    c.fixed,
+    c.paid,
+    `"${c.status}"`,
+    `"${(c.note || '-').replace(/"/g, '""')}"`,
+    `"${c.source}"`
+  ]);
+  const kotor = customers.filter(c => c.status === "Lunas").reduce((a, b) => a + Number(b.paid || 0), 0);
+  const totalPot = deductions.reduce((a, b) => a + Number(b.amount || 0), 0);
+  rows.push([]);
+  rows.push(["", "TOTAL PEMASUKAN KOTOR", "", "", "", kotor, "", "", ""]);
+  deductions.forEach(d => {
+    rows.push(["", `"${d.name}"`, "", "", "", -d.amount, "", "", ""]);
+  });
+  rows.push(["", "TOTAL PEMASUKAN BERSIH", "", "", "", kotor - totalPot, "", "", ""]);
+
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Rekap_Pembayaran_Internet_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+render();
+</script>
+</body>
+</html>
