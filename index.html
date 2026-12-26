@@ -85,6 +85,12 @@
   .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
   .form-group input, .form-group select { width: 100%; }
   .pay-info-box { background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.88rem; }
+  /* Laporan WhatsApp: cegah kolom judul/periode melebar keluar kartu */
+  .wa-report-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .wa-report-fields input { display:block; width:100%; min-width:0; max-width:100%; }
+  @media (max-width: 480px) {
+    .wa-report-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  }
   .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 0.88rem; display: none; z-index: 100; }
 
   /* Styling Struk Pembayaran */
@@ -248,7 +254,7 @@
         <h3 style="margin:0; font-size:1.05rem;">Laporan Setoran WhatsApp</h3>
         <button class="btn-success btn-sm" onclick="copyWA()">Salin Teks WA</button>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <div class="wa-report-fields" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:8px; width:100%; min-width:0;">
         <input type="text" id="waHeader" placeholder="Judul Laporan" value="*LAPORAN SETORAN POJOK HOTSPOT*" oninput="updateWA()">
         <input type="text" id="waPeriod" placeholder="Periode / Bulan" value="Desember 2026" oninput="updateWA()">
       </div>
